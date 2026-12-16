@@ -1,0 +1,337 @@
+\documentclass[11pt,a4paper]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=30mm]{geometry}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{LinkBlue}{HTML}{234A6C}
+\usepackage[unicode,colorlinks=true,linkcolor=LinkBlue,citecolor=LinkBlue,urlcolor=LinkBlue]{hyperref}
+\hypersetup{pdftitle={The exact deterministic ratio for online file caching with rejection},
+  pdfauthor={K\"oksal Berkay Denkta\c{s}}}
+\newtheorem{theorem}{Theorem}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\ALG}{\mathrm{ALG}}
+\newcommand{\code}[1]{\texttt{#1}}
+\numberwithin{equation}{section}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\title[The deterministic ratio for caching with rejection]
+      {The exact deterministic ratio for\\online file caching with rejection}
+\author[K\"oksal Berkay Denkta\c{s}]{K\"oksal Berkay Denkta\c{s}}
+\thanks{ORCID: \href{https://orcid.org/0009-0008-9261-1007}{0009-0008-9261-1007}.}
+\date{18 December 2026}
+\subjclass[2020]{68W27, 68P05}
+\keywords{Online algorithms, file caching, rejection penalties, competitive analysis}
+
+\begin{document}
+\begin{abstract}
+I determine the optimal deterministic competitive ratio for online file
+caching with rejection. The cache starts empty and has integer capacity
+\(k\); files have arbitrary positive integer sizes, nonnegative real retrieval
+costs, and nonnegative real per-request rejection penalties. Leah Epstein, Csan\'ad Imreh, Asaf Levin,
+and Judit Nagy-Gy\"orgy showed a lower bound of \(2k+1\), already for unit
+pages, and an upper bound of \(2k+2\) in the general model. I close
+this gap with a \(2k+1\)-competitive policy requiring no additive
+constant. A request's rejection penalty first builds savings toward
+a retrieval and then pays to reduce the credits of cached files.
+I formalize both the new upper bound and the known lower bound in Lean~4.
+The result makes no claim about randomized policies.
+\end{abstract}
+\maketitle
+
+\section{The problem}
+A slow store holds files. Each file \(f\) has an integer size
+\(s_f\in\{1,\ldots,k\}\) and a nonnegative retrieval cost \(c_f\).
+The cache starts empty and can hold files of total size at most \(k\),
+where \(k\geq 1\). A request names a file \(f\) and gives a penalty
+\(p\geq 0\). A hit is free. On a miss, the policy either retrieves
+\(f\) into the cache and pays \(c_f\), or rejects the request and pays
+\(p\). Eviction costs nothing. The penalty can change between requests
+for the same file. The policy must decide before seeing the next request.
+A file too large to fit only permits rejection and can be filtered out at
+its compulsory cost; no policy benefits by attempting to retrieve it.
+
+I compare the total retrieval and rejection cost \(\ALG\) with the
+minimum cost \(\OPT\) of an offline policy with the same cache.
+A ratio \(\rho\) is competitive if \(\ALG\leq\rho\OPT+B\) on every
+sequence for some constant \(B\) independent of that sequence.
+
+The general gap arises in the July 2011 ICALP paper \cite{icalp} and expanded journal version \cite{journal} of Leah Epstein, Csan\'ad Imreh, Asaf Levin, and Judit Nagy-Gy\"orgy. Their lower bound is \(2k+1\) even for unit pages.
+Their general upper bound is \(2k+2\); their exact results for
+special cases do not cover sizes and costs varying independently.
+Here I match the lower bound without restricting either attribute.
+
+\begin{theorem}\label{thm:main}
+For every integer \(k\geq 1\), the optimal deterministic competitive
+ratio for general online file caching with rejection is \(2k+1\).
+The upper bound holds with \(B=0\).
+\end{theorem}
+
+\section{One credit per file}\label{sec:policy}
+Write \(A\) for the current cache. Each file has a credit \(q_f\),
+initially zero and always in \([0,c_f]\). For an absent file,
+\(q_f\) records savings toward admission. For a cached file, it
+records how much pressure is needed to evict it. On a hit, I change
+nothing.
+
+On a miss for \(f\), treat the penalty \(p\) as a \emph{virtual}
+budget and apply the following steps:
+\begin{samepage}
+\begin{enumerate}
+\item Use the budget to raise \(q_f\) up to \(c_f\). If it runs out
+before that threshold, reject the request.
+\item With \(q_f=c_f\), retrieve \(f\) if there is room. Otherwise use
+the remaining budget to reduce all resident credits. Over an interval
+of length \(t\), each resident \(g\) loses \(s_g t\) credit and the
+request spends \(s_f t\) budget. Stop at the first zero credit or
+when the budget runs out. Evict all residents whose credits are zero;
+this can be immediate if a resident has zero retrieval cost.
+If \(f\) now fits, retrieve it (even if the remaining budget reached zero at the same instant, as in the last row of Table~\ref{tab:example}); otherwise continue if any budget remains and reject if not.
+\item When \(f\) fits, retrieve it with its credit \(c_f\). On a
+retrieval the actual cost is \(c_f\), regardless of the budget spent.
+On a rejection the actual cost is \(p\).
+\end{enumerate}
+\end{samepage}
+The intervals are arithmetic calculations, not a delay in real time.
+Each pressure interval either exhausts the budget or evicts a resident,
+so there are at most \(k\) evictions on a request. Credits proportional to
+size come from Landlord \cite{landlord}. The change here is to make the
+request fund pressure directly, after it has saved its retrieval cost.
+
+\begin{table}[htbp]
+\centering
+\caption{A request for file \(f\) of size 2 in a cache of capacity 3.
+Here \(c_f=3\), \(q_f=2\), and the penalty is 5. The resident files \(a,b\)
+have sizes 2 and 1, respectively.}
+\label{tab:example}
+\begin{tabular}{@{}l c c c r@{}}
+\toprule
+Event & \(q_f\) & \(q_a\) & \(q_b\) & Budget left\\
+\midrule
+Start & 2 & 4 & 1 & 5\\
+Finish saving & 3 & 4 & 1 & 4\\
+Evict \(b\) after one pressure unit & 3 & 2 & 0 & 2\\
+Evict \(a\) after one more unit & 3 & 0 & 0 & 0\\
+Retrieve \(f\) at actual cost 3 & 3 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The policy may drop files during a rejected request. If eviction is
+permitted only to make room for a retrieval, use \(A\) as a logical cache
+and retain the physically stored files that have not yet made way for
+a retrieval. The physical cache always contains \(A\). At an admission,
+if the file is absent physically, retain the new logical cache and
+evict other files only as needed. A logical miss that is a physical hit
+is served for free; the logical state still follows the policy. This
+implementation never pays more than the logical policy.
+
+\section{The upper bound}
+
+I account for retrieval costs together with the part of the rejection budget
+used on each miss. Saving the requested file's credit pays for admission.
+Spending budget on eviction pressure accounts for the rejection cost when
+the budget runs out.\label{sec:upper}
+For a set \(U\), let \(s(U)=\sum_{g\in U}s_g\), and put \(R=2k+1\).
+Consider any legal offline comparator. Let \(O\) be its cache at the
+service instant, after its decision on the current request and before
+the online policy acts. Thus the requested file belongs to \(O\)
+when the comparator serves the request, and is absent when it pays
+the penalty. I use the potential
+\begin{equation}\label{eq:pot}
+ \Phi(A,q,O)
+  = \sum_g \left[
+       R\begin{cases}
+           c_g & g\in O,\\
+           q_g & g\notin O
+         \end{cases}
+       \;-\;
+       \begin{cases}
+           2q_g & g\in A,\\
+           q_g & g\notin A.
+         \end{cases}
+     \right] .
+\end{equation}
+Only finitely many files have been requested in a finite input.
+The potential starts at zero and is nonnegative, since \(c_g\geq q_g\)
+and \(R\geq 2\). The coefficient 2 for residents is the reason an
+admission can pay for itself from the potential.
+
+\subsection*{Comparator moves and savings}
+When the comparator evicts \(g\), its term in the first part changes
+from \(Rc_g\) to \(Rq_g\), which does not increase the potential.
+When the comparator retrieves \(g\), the increase is \(R(c_g-q_g)\),
+at most \(R\) times the retrieval cost. For the online operations,
+hold \(O\) fixed. When an absent \(f\) saves budget \(\delta\),
+that virtual expense plus the change in \(\Phi\) is
+\[
+  \begin{cases}0& f\in O,\\ R\delta&f\notin O.\end{cases}
+\]
+Indeed the second part of \eqref{eq:pot} decreases by \(\delta\).
+The first part increases by \(R\delta\) only when \(f\notin O\).
+When \(f\) is retrieved, the second part decreases by a further
+\(q_f=c_f\), paying the full actual cost.
+
+\subsection*{The inequality that saves one unit of ratio}
+Consider a pressure interval of length \(t\) while \(A\cup\{f\}\)
+does not fit. Write \(a=s(A)\), \(s=s_f\), and \(x=a+s-k\).
+Because sizes are integral and the request does not fit, \(x\geq 1\).
+The comparator's cache has size at most \(k\), hence
+\[
+ s\bigl((A\cup\{f\})\setminus O\bigr)\ \geq\ x .
+\]
+The following bound separates the requested file from the residents (using \(s\geq 1\) and \((2k-1)(x-1)\geq 0\)):
+\begin{align}
+ 2a+s &= 2k+2x-s \notag\\
+      &\leq 2k+2x-1
+       \leq (2k+1)x
+       \leq R\,s\bigl((A\cup\{f\})\setminus O\bigr). \label{eq:pressure}
+\end{align}
+The \(s\) term carries coefficient 1, not 2. That difference is
+what improves \(2k+2\) to \(2k+1\).
+
+During the interval, the second part of the potential rises by
+\(2at\), while the first part falls by \(R\,s(A\setminus O)t\).
+An eviction at credit zero makes no further change.
+Adding the virtual expense \(s_f t\) gives a net expense plus potential change
+of \(\bigl(2a+s-R\,s(A\setminus O)\bigr)t\). Since \(f\notin A\),
+\(s\bigl((A\cup\{f\})\setminus O\bigr)=s(A\setminus O)+s_f\mathbf 1_{\{f\notin O\}}\),
+so multiplying \eqref{eq:pressure} by \(t\) bounds this net change by
+at most \(R s_f t\) if \(f\notin O\), and at most zero if \(f\in O\).
+
+\subsection*{Sum over requests}
+On a rejection, the virtual budget is spent in full, so the accounted
+expense equals the actual penalty. On a retrieval, the accounted
+expense upper-bounds the actual cost because the virtual expense is
+nonnegative and already counted alongside the real retrieval cost.
+The calculations above therefore give
+\[
+  \text{actual cost}+\Delta\Phi
+    \ \leq\ R\cdot\text{comparator cost}
+\]
+on each request, including the comparator's moves. A rejected
+comparator request is charged at most \(Rp\) because at most \(p\)
+virtual budget is used. A served request is not charged for any
+virtual expense. The potential telescopes from zero to a nonnegative
+value. Comparing with an optimal offline policy proves \(\ALG\leq R\OPT\).
+
+\clearpage
+\section{The matching lower bound}\label{sec:lower}
+I include the lower bound of Leah Epstein et al.\ \cite[Theorem~1]{journal}
+in a form suitable for the formalization. Use \(k+1\) unit-size,
+unit-cost pages. Fix a deterministic online policy and take a
+small, constant penalty \(\varepsilon>0\). The first request is
+for any missing page. After a rejection, request the same page
+again. After a retrieval, request a page not in the resulting
+cache. At every step the requested page is absent. If the policy
+has retrieved \(F\) pages in an input of \(N\) requests, then
+\begin{equation}\label{eq:onlinecost}
+ \ALG\ \geq\ \varepsilon N+(1-\varepsilon)F .
+\end{equation}
+This procedure generates a finite input for any chosen \(N\).
+The following comparisons are all legal offline policies for that
+one input.
+
+\subsection*{Two families of one-hole caches}
+There are \(k+1\) static policies, each keeping every page except one.
+Exactly one of them rejects each request. Their combined penalty
+is \(\varepsilon N\) if their initial pages are preloaded.
+
+There are also \(k\) dynamic policies. At the first request, preload
+them with distinct missing pages other than the requested one.
+After every request, their missing pages are distinct and exclude
+the latest requested page. Repeated requests are hits. If the requested
+page switches from \(f\) to \(g\), exactly one dynamic policy is
+missing \(g\). It retrieves \(g\) and evicts \(f\), restoring the
+invariant with total cost 1. Every switch follows an online retrieval,
+so the dynamic policies pay at most \(F\) in total, apart from preloading.
+
+No actual preloading is needed. A cold policy can simulate each warm
+policy by retaining a subset of its virtual cache. On the first use of
+a preloaded page, pay to fetch it if needed. This costs at most \(k\)
+over the run: once an initial page leaves the virtual cache, a future
+virtual retrieval already pays for its physical retrieval. Thus if
+\(R=2k+1\), the total cost of all \(R\) cold comparator policies is
+at most \(Rk+\varepsilon N+F\).
+
+\subsection*{An additive constant cannot hide the gap}
+Suppose \(\rho<R\) were competitive with additive constant \(B\).
+Then \(\ALG\leq \rho C+B\) for the cost \(C\) of each comparator.
+Sum these inequalities and use \eqref{eq:onlinecost}. The result is
+\[
+  (R-\rho)\varepsilon N
+     + \bigl(R(1-\varepsilon)-\rho\bigr)F
+        \ \leq\ R(\rho k+B).
+\]
+Choose \(0<\varepsilon<1-\rho/R\). Both coefficients on the left
+are positive, so increasing \(N\) gives a contradiction. This proves
+Theorem~\ref{thm:main}. \qed
+
+\clearpage
+\section{Scope and formal verification}
+The bound concerns deterministic policies for the stated cache and cost
+model. It covers the general positive-cost model in \cite[\S1]{journal}
+and also permits free retrievals, which that paper discusses in its appendix. It does not give a new randomized bound or a throughput or latency
+guarantee for a particular storage system. In caching with bypassing,
+a remote fetch serves the request. Rejection here may instead leave it
+unserved and incurs the penalty given with that request. Delayed-hit
+models such as \cite{latency} change the timing as well as the objective.
+
+The Lean source \code{CreditCache.lean} uses Lean~4.36.0 and Mathlib
+(revision \code{fc4f59e}). It defines separate file sizes and costs, exact real-valued
+credit arithmetic, termination of pressure events, and legal comparator
+runs. For the lower bound, a deterministic policy is a function of its
+past requests, with a legality proof for its next state. No restriction
+is placed on its internal memory or decision rule. The main entry points are:
+\begin{description}
+\item[\code{room\_spec}] The budget-limited eviction procedure
+terminates with valid credits and has the claimed amortized cost.
+\item[\code{competitive}] The explicit policy meets \(2k+1\)
+against every legal offline execution from the empty cache, without slack.
+\item[\code{Lower.cold}, \code{Lower.chase\_spec}] Cold-start simulation
+and both families of comparison policies.
+\item[\code{Lower.paging\_lower}] No smaller factor is valid even
+for unit-size, unit-cost pages.
+\item[\code{exact\_deterministic}] The universal factor for
+finite file systems is valid exactly when it is at least \(2k+1\).
+\end{description}
+The archive also includes exact-rational replay code for small inputs.
+Its checks illustrate the algorithm and do not enter the Lean proofs.
+
+\begin{thebibliography}{9}
+\bibitem{icalp}
+Leah Epstein, Csan\'ad Imreh, Asaf Levin, and Judit Nagy-Gy\"orgy,
+On variants of file caching,
+in \emph{Automata, Languages and Programming (ICALP 2011)},
+LNCS \textbf{6755}, Springer, 2011, 195--206.
+\href{https://doi.org/10.1007/978-3-642-22006-7_17}{doi:10.1007/978-3-642-22006-7\_17}.
+
+\bibitem{journal}
+Leah Epstein, Csan\'ad Imreh, Asaf Levin, and Judit Nagy-Gy\"orgy,
+Online file caching with rejection penalties,
+\emph{Algorithmica} \textbf{71} (2015), 279--306. Published online
+23~May 2013.
+\href{https://doi.org/10.1007/s00453-013-9793-0}{doi:10.1007/s00453-013-9793-0}.
+
+\bibitem{landlord}
+N.~E.~Young, On-line file caching,
+\emph{Algorithmica} \textbf{33} (2002), 371--383.
+\href{https://doi.org/10.1007/s00453-001-0124-5}{doi:10.1007/s00453-001-0124-5}.
+
+\bibitem{latency}
+C.~Zhang, H.~Tan, G.~Li, Z.~Han, S.~H.-C.~Jiang, and X.-Y.~Li,
+Online file caching in latency-sensitive systems with delayed hits
+and bypassing, in \emph{IEEE INFOCOM 2022}.
+\href{https://doi.org/10.1109/INFOCOM48880.2022.9796969}{doi:10.1109/\allowbreak INFOCOM48880.\allowbreak 2022.9796969}.
+\end{thebibliography}
+
+\section*{AI Usage Declaration}
+I used GPT 6.3 Astra to search the literature, develop and
+check the upper-bound argument, formalize both bounds in Lean, and
+draft and typeset the manuscript. Gemini 4 Neon reviewed the manuscript
+and edited the exposition.
+
+\end{document}
